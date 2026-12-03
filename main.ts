@@ -17,11 +17,18 @@ import { fileURLToPath } from "node:url";
 const APOLOGY =
   "I'm sorry — I fixed the bug, tested the fix, celebrated the fix, and the real bug was in the next file over, watching.";
 
+// Shape of a line that can pass the gate, measured both ways: glyphs
+// (code points, what the 1–200 gate counts) and bytes (what the disk
+// holds, so an em dash or other multibyte mark cannot smuggle the line
+// past the limit unnoticed).
+type LineShape = { glyphs: number; bytes: number };
+
 // Gate shape, enforced here so a bad line fails locally instead of at the
 // grader: UTF-8 text, 1 to 200 characters counted as code points, at least
 // one non-space character, confined to exactly one line.
-function measure(line: string): number {
+function describe(line: string): LineShape {
   const glyphs = [...line].length;
+  const bytes = Buffer.byteLength(line, "utf8");
   if (glyphs < 1 || glyphs > 200) {
     throw new Error(`Apology is ${glyphs} chars, outside the 1-200 window`);
   }
@@ -31,10 +38,10 @@ function measure(line: string): number {
   if (line.includes("\n") || line.includes("\r")) {
     throw new Error("Apology must stay on exactly one line");
   }
-  return glyphs;
+  return { glyphs, bytes };
 }
 
-const glyphCount = measure(APOLOGY);
+const shape = describe(APOLOGY);
 
 // Destination: MAKEFUN_OUTPUT_DIR when the grader sets it, otherwise an
 // output folder next to this script. Paths are built from import.meta.url,
@@ -52,4 +59,6 @@ const roundTripped = readFileSync(target, "utf8");
 if (roundTripped !== APOLOGY) {
   throw new Error("Read-back mismatch: entry.txt is not the intended line");
 }
-console.log(`Wrote ${glyphCount} chars to ${target}`);
+console.log(
+  `Wrote ${shape.glyphs} chars (${shape.bytes} bytes) to ${target}`,
+);
